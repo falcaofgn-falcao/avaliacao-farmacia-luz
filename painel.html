@@ -84,6 +84,10 @@
   .gratbox h3{font-size:15px;margin-bottom:8px}
   .btn-limpar-ind{background:none;border:1px solid #F3D6D2;color:#C0392B;padding:9px 14px;border-radius:10px;
         font-weight:600;cursor:pointer;font-size:13px;margin-top:8px}
+  .check-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:8px}
+  .check-list label{display:flex;align-items:center;gap:8px;background:#F7F7F7;border:1px solid var(--linha);
+        border-radius:10px;padding:9px 12px;font-size:14px;cursor:pointer}
+  .check-list input{width:17px;height:17px;accent-color:var(--vermelho)}
   .btn-primario{margin-top:14px;padding:12px 22px;border:none;border-radius:11px;font-weight:700;color:#fff;
         font-size:15px;background:linear-gradient(135deg,var(--verde),var(--verde-claro));cursor:pointer}
   .config{font-size:13px;color:var(--cinza);margin-top:12px;padding-top:12px;border-top:1px dashed var(--linha)}
@@ -238,12 +242,18 @@
         </div>
         <div class="campo">
           <label>Aplica a</label>
-          <select class="txt" id="mtAplica">
+          <select class="txt" id="mtAplica" onchange="onAplicaChange()">
             <option value="Todos">Todos</option>
             <option value="Atendente">Só Atendimento</option>
             <option value="Entregador">Só Entrega</option>
+            <option value="Selecionados">Escolher pessoas específicas</option>
           </select>
         </div>
+      </div>
+
+      <div id="mtPessoasWrap" style="display:none;margin-top:12px">
+        <label>Selecione quem participa desta meta:</label>
+        <div id="mtPessoas" class="check-list"></div>
       </div>
       <div class="form-row" style="margin-top:12px">
         <div class="campo">
@@ -332,6 +342,10 @@
       colaboradores = snap.val() || {};
       renderListaQR();
       if(document.getElementById("pg-dashboard").classList.contains("ativa")) renderDashboard();
+      if(document.getElementById("pg-metas").classList.contains("ativa")){
+        renderMetas();
+        if(document.getElementById("mtAplica").value === "Selecionados") popularParticipantes();
+      }
     });
     db.ref("avaliacoes").on("value", snap => {
       const v = snap.val() || {};
@@ -407,22 +421,57 @@
   }
 
   /* ---------- METAS & GRATIFICAÇÕES ---------- */
+  function onAplicaChange(){
+    const sel = document.getElementById("mtAplica").value === "Selecionados";
+    document.getElementById("mtPessoasWrap").style.display = sel ? "block" : "none";
+    if(sel) popularParticipantes();
+  }
+
+  function popularParticipantes(marcados){
+    const box = document.getElementById("mtPessoas");
+    if(!box) return;
+    const ids = Object.keys(colaboradores);
+    const set = marcados || [];
+    box.innerHTML = ids.length
+      ? ids.map(id => `<label><input type="checkbox" value="${id}" ${set.includes(id)?"checked":""}> ${colaboradores[id].nome} <span style="color:#999;font-size:12px">(${colaboradores[id].tipo||'Atendente'})</span></label>`).join("")
+      : `<span style="color:#999">Cadastre colaboradores primeiro (aba Colaboradores & QR).</span>`;
+  }
+
   function salvarMeta(){
     const nome = document.getElementById("mtNome").value.trim();
     const grat = document.getElementById("mtGrat").value.trim();
     if(!nome){ alert("Dê um nome à meta."); return; }
     if(!grat){ alert("Informe a gratificação."); return; }
+    const aplica = document.getElementById("mtAplica").value;
+    let participantes = [];
+    if(aplica === "Selecionados"){
+      participantes = [...document.querySelectorAll("#mtPessoas input:checked")].map(c => c.value);
+      if(!participantes.length){ alert("Selecione pelo menos um colaborador para esta meta."); return; }
+    }
     const meta = {
       nome,
       mediaMin: parseFloat(document.getElementById("mtMedia").value) || 0,
       avalMin: parseInt(document.getElementById("mtAval").value) || 0,
       nota5Min: parseInt(document.getElementById("mtNota5").value) || 0,
       grat,
-      aplica: document.getElementById("mtAplica").value
+      aplica,
+      participantes
     };
     db.ref("metas").push().set(meta);
     ["mtNome","mtMedia","mtAval","mtNota5","mtGrat"].forEach(i => document.getElementById(i).value="");
     document.getElementById("mtAplica").value="Todos";
+    document.getElementById("mtPessoasWrap").style.display="none";
+  }
+
+  // a meta se aplica a este colaborador?
+  function metaAplicaAo(mt, tipo, id){
+    if(mt.aplica === "Selecionados") return (mt.participantes || []).includes(id);
+    return mt.aplica === "Todos" || mt.aplica === tipo;
+  }
+
+  function aplicaTexto(mt){
+    if(mt.aplica === "Selecionados") return (mt.participantes||[]).length + " pessoa(s) escolhida(s)";
+    return mt.aplica === "Todos" ? "Todos" : (mt.aplica === "Atendente" ? "Atendimento" : "Entrega");
   }
 
   function excluirMeta(id, nome){
@@ -466,7 +515,7 @@
     const arr = Object.entries(m).map(([id,e]) => ({id, ...e}));
     cont.innerHTML = ids.map(id => {
       const mt = metas[id];
-      const elegiveis = arr.filter(e => mt.aplica==="Todos" || mt.aplica===e.tipo);
+      const elegiveis = arr.filter(e => metaAplicaAo(mt, e.tipo, e.id));
       const quem = elegiveis.map(e => {
         const r = avaliarMeta(mt, e);
         return `<span class="pill ${r.atingida?'ok':'no'}">${r.atingida?'🏆 ':''}${e.nome}</span>`;
@@ -477,7 +526,7 @@
             <span class="nm">🎯 ${mt.nome}</span>
             <span class="grat">🎁 ${mt.grat}</span>
           </div>
-          <div class="cond">Aplica a: ${mt.aplica==='Todos'?'Todos':(mt.aplica==='Atendente'?'Atendimento':'Entrega')} · Condições: ${condicaoTexto(mt)}</div>
+          <div class="cond">Aplica a: ${aplicaTexto(mt)} · Condições: ${condicaoTexto(mt)}</div>
           <div class="quem">${quem}</div>
           <button class="btn-limpar-ind" style="margin-top:12px" onclick="excluirMeta('${id}','${(mt.nome||'').replace(/'/g,'')}')">Excluir meta</button>
         </div>`;
@@ -700,7 +749,7 @@
     const pm = pontosMelhoria(e);
     const pmHtml = `<div class="melhorar"><h3>🛠️ Pontos a melhorar</h3><ul>${pm.map(p=>`<li>${p}</li>`).join("")}</ul></div>`;
 
-    const metasC = Object.entries(metas).filter(([,mt]) => mt.aplica==="Todos" || mt.aplica===e.tipo);
+    const metasC = Object.entries(metas).filter(([,mt]) => metaAplicaAo(mt, e.tipo, id));
     let gratHtml = "";
     if(metasC.length){
       const ganhas=[], faltam=[];
