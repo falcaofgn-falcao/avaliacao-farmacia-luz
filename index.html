@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Farmácia Luz · Avalie seu atendimento</title>
+<style>
+  :root{
+    --vermelho:#E30613; --vermelho-escuro:#B8050F; --vermelho-claro:#FCEBEB;
+    --bg:#F5F5F5; --texto:#1B1B1B; --cinza:#7A7A7A; --card:#fff; --estrela:#E30613;
+    --sombra:0 12px 34px rgba(0,0,0,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  body{background:linear-gradient(160deg,#FBE4E5 0%,var(--bg) 55%);min-height:100vh;color:var(--texto);
+       display:flex;align-items:center;justify-content:center;padding:18px}
+  .card{background:var(--card);width:100%;max-width:430px;border-radius:26px;box-shadow:var(--sombra);
+        overflow:hidden;animation:sobe .5s ease}
+  @keyframes sobe{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  /* cabeçalho da marca */
+  .marca{background:var(--vermelho);padding:22px 18px 18px;text-align:center}
+  .marca .wm{color:#fff;font-style:italic;font-weight:800;font-size:34px;line-height:.92;letter-spacing:-1px}
+  .marca .slogan{color:#ffd9dc;font-size:12.5px;margin-top:7px}
+  .conteudo{padding:24px 24px 28px;text-align:center}
+  h1{font-size:21px;margin-bottom:5px}
+  .sub{color:var(--cinza);font-size:14px;margin-bottom:2px}
+  .colab{display:inline-block;background:var(--vermelho-claro);color:var(--vermelho-escuro);font-weight:700;
+         font-size:15px;padding:8px 16px;border-radius:20px;margin:16px 0 6px}
+  .rotulo{font-size:13px;color:var(--cinza);text-align:left;margin:18px 0 8px;font-weight:600}
+  .estrelas{display:flex;justify-content:center;gap:6px}
+  .estrelas span{font-size:42px;cursor:pointer;color:#E6E6E6;transition:transform .12s,color .12s;user-select:none}
+  .estrelas span:active{transform:scale(.85)}
+  .estrelas span.on{color:var(--estrela)}
+  .legenda{height:20px;font-size:14px;font-weight:700;color:var(--vermelho);margin-top:8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1.5px solid #E2E2E2;color:#777;border-radius:22px;padding:8px 14px;font-size:14px;cursor:pointer;
+        transition:all .15s;user-select:none}
+  .chip.on{border-color:var(--vermelho);color:var(--vermelho-escuro);background:var(--vermelho-claro);font-weight:600}
+  textarea{width:100%;border:1.5px solid #E2E2E2;border-radius:14px;padding:13px;font-size:15px;resize:none;
+           min-height:80px;outline:none;transition:border .2s}
+  textarea:focus{border-color:var(--vermelho)}
+  .btn{margin-top:22px;width:100%;border:none;border-radius:14px;padding:16px;font-size:16px;font-weight:700;
+       color:#fff;background:var(--vermelho);cursor:pointer;transition:opacity .2s,transform .1s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .erro{color:#C0392B;font-size:14px;margin-top:10px}
+  .rodape{margin-top:20px;font-size:11px;color:#B5B5B5}
+  .carregando{padding:40px 0;color:var(--cinza);font-size:15px;text-align:center}
+  /* tela de agradecimento */
+  .ok .emoji{font-size:58px;margin-bottom:8px;animation:pop .5s ease}
+  @keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+  .ok h2{color:var(--vermelho);font-size:24px;margin-bottom:8px}
+  .ok p{color:var(--cinza);font-size:15px}
+  .wpp{display:inline-block;margin-top:18px;background:#25D366;color:#fff;text-decoration:none;
+       font-weight:700;font-size:15px;padding:13px 22px;border-radius:13px}
+  .wpp:active{opacity:.85}
+  .lema{margin-top:20px;padding-top:16px;border-top:1px dashed #EADADA;color:var(--vermelho-escuro);
+        font-weight:700;font-size:15px;font-style:italic}
+</style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="carregando" id="carregando">Carregando…</div>
+  </div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+  const LEGENDAS = ["", "Muito ruim 😟", "Ruim 😕", "Regular 😐", "Bom 🙂", "Excelente 😍"];
+  const DESTAQUES = ["Simpatia", "Agilidade", "Conhecimento", "Organização", "Humildade", "Preço/ofertas"];
+  const WHATSAPP = "5577988769162"; // 77 98876-9162
+  const MENSAGENS = {
+    5:{emoji:"🎉", titulo:"Você fez o meu dia!",
+       texto:"Muito obrigado pela nota máxima! Fico muito feliz em saber que consegui atender você da melhor forma possível. Seu reconhecimento me motiva a continuar dando o meu melhor todos os dias. 💚"},
+    4:{emoji:"😊", titulo:"Muito obrigado!",
+       texto:"Fico feliz que você tenha tido uma boa experiência comigo. Obrigado pela sua avaliação! Vou continuar me dedicando para que seu próximo atendimento seja ainda melhor."},
+    3:{emoji:"🙏", titulo:"Obrigado pela sinceridade",
+       texto:"Agradeço por compartilhar sua opinião. Sua avaliação me ajuda a identificar pontos de melhoria para oferecer um atendimento cada vez melhor a você."},
+    2:{emoji:"🤝", titulo:"Posso melhorar",
+       texto:"Lamento não ter atendido suas expectativas desta vez. Sua avaliação é muito importante para que eu possa corrigir falhas e melhorar meu atendimento."},
+    1:{emoji:"❤️‍🩹", titulo:"Peço desculpas",
+       texto:"Peço desculpas pela experiência que você teve. Seu feedback é muito importante para meu crescimento profissional e será utilizado para que eu possa melhorar nos próximos atendimentos. Obrigado por me contar."}
+  };
+  let nota = 0;
+  let destaquesSel = [];
+  const colabId = new URLSearchParams(location.search).get("c");
+  const card = document.getElementById("card");
+  const tela = html => card.innerHTML = html;
+
+  function telaErro(msg){
+    tela(`<div class="marca"><div class="wm">FARMÁCIA<br>LUZ</div>
+            <div class="slogan">Aqui nós cuidamos de você!</div></div>
+          <div class="conteudo"><div style="font-size:46px;margin-bottom:8px">⚠️</div>
+            <h1>Ops…</h1><p class="sub">${msg}</p>
+            <p class="rodape">Avaliação de Atendimento</p></div>`);
+  }
+
+  if(!colabId){
+    telaErro("Link inválido. Use o QR Code entregue pelo atendente.");
+  } else {
+    db.ref("colaboradores/" + colabId).once("value").then(snap => {
+      if(!snap.exists()){ telaErro("Atendente não encontrado. Peça um novo QR Code."); return; }
+      const c = snap.val();
+      montarFormulario(c.nome, c.setor || "");
+    }).catch(() => telaErro("Não foi possível conectar. Verifique sua internet e tente de novo."));
+  }
+
+  function montarFormulario(nome, setor){
+    const chips = DESTAQUES.map(d => `<div class="chip" data-d="${d}">${d}</div>`).join("");
+    tela(`
+      <div class="marca"><div class="wm">FARMÁCIA<br>LUZ</div>
+        <div class="slogan">Aqui nós cuidamos de você!</div></div>
+      <div class="conteudo">
+        <h1>Como foi seu atendimento?</h1>
+        <p class="sub">🔒 Avaliação anônima e rápida</p>
+        <div class="colab">Atendente: ${nome}${setor ? " · " + setor : ""}</div>
+
+        <div class="rotulo">1. Sua nota para o atendimento</div>
+        <div class="estrelas" id="estrelas">
+          <span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span>
+          <span data-v="4">★</span><span data-v="5">★</span>
+        </div>
+        <div class="legenda" id="legenda"></div>
+
+        <div class="rotulo">2. O que se destacou? (opcional)</div>
+        <div class="chips" id="chips">${chips}</div>
+
+        <div class="rotulo">3. Comentário (opcional)</div>
+        <textarea id="comentario" placeholder="Quer deixar um recado?"></textarea>
+
+        <button class="btn" id="enviar" disabled>Enviar avaliação</button>
+        <div class="erro" id="erro"></div>
+        <p class="rodape">Avaliação de Atendimento · Rede Inova Drogarias</p>
+      </div>`);
+
+    const estrelas = document.querySelectorAll("#estrelas span");
+    const legenda = document.getElementById("legenda");
+    const btn = document.getElementById("enviar");
+    estrelas.forEach(s => s.addEventListener("click", () => {
+      nota = +s.dataset.v;
+      estrelas.forEach(e => e.classList.toggle("on", +e.dataset.v <= nota));
+      legenda.textContent = LEGENDAS[nota];
+      btn.disabled = false;
+    }));
+
+    document.querySelectorAll("#chips .chip").forEach(ch => ch.addEventListener("click", () => {
+      const d = ch.dataset.d;
+      ch.classList.toggle("on");
+      if(destaquesSel.includes(d)) destaquesSel = destaquesSel.filter(x => x !== d);
+      else destaquesSel.push(d);
+    }));
+
+    btn.addEventListener("click", () => enviar(btn));
+  }
+
+  function enviar(btn){
+    if(nota < 1) return;
+    btn.disabled = true; btn.textContent = "Enviando…";
+    const comentario = (document.getElementById("comentario").value || "").trim().slice(0, 500);
+    db.ref("avaliacoes").push({
+      colaboradorId: colabId,
+      nota: nota,
+      destaques: destaquesSel,
+      comentario: comentario,
+      data: firebase.database.ServerValue.TIMESTAMP
+    }).then(() => {
+      const m = MENSAGENS[nota] || MENSAGENS[3];
+      const wpp = nota <= 2
+        ? `<a class="wpp" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Olá, gostaria de falar sobre meu atendimento na Farmácia Luz.')}" target="_blank" rel="noopener">📱 Falar com a gente no WhatsApp</a>`
+        : "";
+      tela(`<div class="marca"><div class="wm">FARMÁCIA<br>LUZ</div>
+              <div class="slogan">Aqui nós cuidamos de você!</div></div>
+            <div class="conteudo ok">
+              <div class="emoji">${m.emoji}</div>
+              <h2>${m.titulo}</h2>
+              <p>${m.texto}</p>
+              ${wpp}
+              <div class="lema">Fazer o certo. Cuidar das pessoas. Crescer juntos.</div>
+            </div>`);
+    }).catch(() => {
+      btn.disabled = false; btn.textContent = "Enviar avaliação";
+      document.getElementById("erro").textContent = "Falha ao enviar. Tente novamente.";
+    });
+  }
+</script>
+</body>
+</html>

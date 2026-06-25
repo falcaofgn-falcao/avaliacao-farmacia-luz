@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel · Avaliação PDV</title>
+<style>
+  :root{
+    --verde:#E30613; --verde-claro:#C20510; --bg:#F5F5F5; --texto:#1B1B1B;
+    --cinza:#7A7A7A; --card:#fff; --linha:#EAEAEA; --estrela:#E30613;
+    --azul:#0747A6; --vermelho:#C0392B; --amarelo:#F5A623;
+    --sombra:0 4px 18px rgba(0,0,0,.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  body{background:var(--bg);color:var(--texto)}
+  /* ---- LOGIN ---- */
+  #login{position:fixed;inset:0;background:linear-gradient(160deg,#FBE4E5,#F5F5F5);
+         display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+  #login .box{background:#fff;padding:34px 28px;border-radius:22px;box-shadow:var(--sombra);
+              width:100%;max-width:360px;text-align:center}
+  #login .logo{width:60px;height:60px;border-radius:16px;margin:0 auto 14px;
+        background:linear-gradient(135deg,var(--verde),var(--verde-claro));
+        display:flex;align-items:center;justify-content:center;font-size:28px}
+  #login h1{font-size:19px;margin-bottom:18px}
+  #login input{width:100%;padding:13px;border:1.5px solid var(--linha);border-radius:12px;font-size:15px;outline:none}
+  #login input:focus{border-color:var(--verde-claro)}
+  #login button{margin-top:14px;width:100%;padding:13px;border:none;border-radius:12px;font-weight:700;
+        color:#fff;font-size:15px;background:linear-gradient(135deg,var(--verde),var(--verde-claro));cursor:pointer}
+  #login .erro{color:var(--vermelho);font-size:13px;margin-top:10px;height:16px}
+  /* ---- HEADER ---- */
+  header{background:#fff;border-bottom:1px solid var(--linha);padding:14px 20px;
+         display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
+  header .mark{padding:7px 11px;border-radius:9px;flex:none;background:var(--verde);
+        color:#fff;font-style:italic;font-weight:800;font-size:15px;line-height:.85;text-align:center}
+  header h1{font-size:17px}
+  header small{color:var(--cinza);font-weight:400;display:block;font-size:12px}
+  /* ---- ABAS ---- */
+  .abas{display:flex;gap:6px;background:#fff;border-bottom:1px solid var(--linha);padding:0 14px;
+        position:sticky;top:69px;z-index:19;overflow-x:auto}
+  .abas button{border:none;background:none;padding:14px 16px;font-size:15px;font-weight:600;color:var(--cinza);
+        cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+  .abas button.ativa{color:var(--verde);border-bottom-color:var(--verde)}
+  main{max-width:1000px;margin:0 auto;padding:20px}
+  .pagina{display:none}
+  .pagina.ativa{display:block;animation:fade .3s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  h2.titulo{font-size:18px;margin-bottom:4px}
+  p.aux{color:var(--cinza);font-size:14px;margin-bottom:18px}
+  /* ---- FORM CADASTRO ---- */
+  .form-card{background:#fff;border-radius:16px;box-shadow:var(--sombra);padding:20px;margin-bottom:22px}
+  .form-row{display:flex;gap:12px;flex-wrap:wrap}
+  .form-row .campo{flex:1;min-width:180px}
+  label{display:block;font-size:13px;font-weight:600;color:var(--cinza);margin-bottom:6px}
+  input.txt{width:100%;padding:12px;border:1.5px solid var(--linha);border-radius:11px;font-size:15px;outline:none}
+  input.txt:focus{border-color:var(--verde-claro)}
+  .btn-primario{margin-top:14px;padding:12px 22px;border:none;border-radius:11px;font-weight:700;color:#fff;
+        font-size:15px;background:linear-gradient(135deg,var(--verde),var(--verde-claro));cursor:pointer}
+  .config{font-size:13px;color:var(--cinza);margin-top:12px;padding-top:12px;border-top:1px dashed var(--linha)}
+  .config input{margin-top:6px}
+  /* ---- LISTA / QR ---- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+  .qr-card{background:#fff;border-radius:16px;box-shadow:var(--sombra);padding:18px;text-align:center}
+  .qr-card .nome{font-size:16px;font-weight:700;margin-bottom:2px}
+  .qr-card .setor{font-size:13px;color:var(--cinza);margin-bottom:12px}
+  .qr-box{display:flex;justify-content:center;margin-bottom:12px}
+  .qr-box img,.qr-box canvas{border-radius:8px}
+  .qr-acoes{display:flex;gap:8px;justify-content:center}
+  .qr-acoes button{flex:1;padding:9px;border:1px solid var(--linha);border-radius:10px;background:#fff;
+        font-size:13px;font-weight:600;cursor:pointer;color:var(--texto)}
+  .qr-acoes button.del{color:var(--vermelho);border-color:#F3D6D2}
+  .qr-acoes button.imp{background:var(--verde);color:#fff;border-color:var(--verde)}
+  /* ---- DASHBOARD ---- */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
+  .stat{background:#fff;border-radius:16px;box-shadow:var(--sombra);padding:18px}
+  .stat .v{font-size:28px;font-weight:800;color:var(--verde)}
+  .stat .l{font-size:13px;color:var(--cinza);margin-top:2px}
+  .ranking{background:#fff;border-radius:16px;box-shadow:var(--sombra);padding:8px 4px;margin-bottom:22px}
+  .ranking .row{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--linha);
+        cursor:pointer;transition:background .15s}
+  .ranking .row:last-child{border-bottom:none}
+  .ranking .row:hover{background:#F7FAF9}
+  .pos{width:26px;height:26px;border-radius:50%;background:#EEF3F1;color:var(--cinza);font-weight:700;font-size:13px;
+        display:flex;align-items:center;justify-content:center;flex:none}
+  .pos.top{background:var(--estrela);color:#fff}
+  .ranking .info{flex:1;min-width:0}
+  .ranking .info .n{font-weight:700;font-size:15px}
+  .ranking .info .s{font-size:12px;color:var(--cinza)}
+  .ranking .media{font-weight:800;font-size:17px;color:var(--verde);white-space:nowrap}
+  .ranking .media small{display:block;font-size:11px;color:var(--cinza);font-weight:500;text-align:right}
+  .barra{height:6px;background:#EEF3F1;border-radius:6px;margin-top:6px;overflow:hidden}
+  .barra i{display:block;height:100%;background:linear-gradient(90deg,var(--verde),var(--verde-claro))}
+  /* ---- DETALHE ---- */
+  .voltar{background:none;border:none;color:var(--verde);font-weight:600;font-size:14px;cursor:pointer;margin-bottom:14px}
+  .detalhe-head{background:#fff;border-radius:16px;box-shadow:var(--sombra);padding:20px;margin-bottom:16px;
+        display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .detalhe-head .big{font-size:40px;font-weight:800;color:var(--verde);line-height:1}
+  .detalhe-head .big small{font-size:16px;color:var(--cinza)}
+  .dist{flex:1;min-width:200px}
+  .dist .lin{display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0}
+  .dist .lin span{width:34px;color:var(--cinza)}
+  .dist .lin .bg{flex:1;height:9px;background:#EEF3F1;border-radius:6px;overflow:hidden}
+  .dist .lin .bg i{display:block;height:100%;background:var(--estrela)}
+  .dist .lin b{width:30px;text-align:right;font-size:12px;color:var(--cinza)}
+  .melhoria{border-radius:16px;padding:18px;margin-bottom:16px;font-size:14px;line-height:1.5}
+  .melhoria h3{font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .melhoria.bom{background:#E7F6EF;color:#0B5D3B}
+  .melhoria.medio{background:#FFF6E5;color:#7A5300}
+  .melhoria.ruim{background:#FDECEA;color:#8B2B20}
+  .coment{background:#fff;border-radius:16px;box-shadow:var(--sombra);padding:18px}
+  .coment h3{font-size:15px;margin-bottom:12px}
+  .coment .c{border-left:3px solid var(--verde-claro);padding:8px 12px;margin-bottom:10px;background:#F7FAF9;
+        border-radius:0 10px 10px 0;font-size:14px}
+  .coment .c .meta{font-size:12px;color:var(--cinza);margin-top:4px}
+  .vazio{text-align:center;color:var(--cinza);padding:40px 20px;font-size:15px}
+  .vazio .e{font-size:42px;margin-bottom:10px}
+  @media print{
+    body *{visibility:hidden}
+    #areaImpressao,#areaImpressao *{visibility:visible}
+    #areaImpressao{position:absolute;inset:0;padding:40px}
+  }
+  #areaImpressao{display:none}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="box">
+    <div class="logo">🔒</div>
+    <h1>Painel de Avaliações</h1>
+    <input type="password" id="senha" placeholder="Senha do painel" autocomplete="current-password">
+    <button onclick="entrar()">Entrar</button>
+    <div class="erro" id="erroLogin"></div>
+  </div>
+</div>
+
+<header style="display:none" id="app">
+  <div class="mark">FARM.<br>LUZ</div>
+  <div><h1>Avaliação de Atendimento<small>Farmácia Luz · Painel administrativo</small></h1></div>
+</header>
+
+<div class="abas" style="display:none" id="abas">
+  <button class="ativa" data-aba="cadastro" onclick="trocarAba('cadastro')">👥 Colaboradores & QR</button>
+  <button data-aba="dashboard" onclick="trocarAba('dashboard')">📊 Dashboard</button>
+</div>
+
+<main style="display:none" id="conteudo">
+
+  <!-- ABA CADASTRO -->
+  <section class="pagina ativa" id="pg-cadastro">
+    <h2 class="titulo">Cadastrar colaborador</h2>
+    <p class="aux">Cadastre o atendente e o QR Code é gerado automaticamente para imprimir e entregar ao cliente.</p>
+
+    <div class="form-card">
+      <div class="form-row">
+        <div class="campo">
+          <label>Nome do colaborador *</label>
+          <input class="txt" id="nome" placeholder="Ex.: Maria Silva">
+        </div>
+        <div class="campo">
+          <label>Setor / função (opcional)</label>
+          <input class="txt" id="setor" placeholder="Ex.: Balcão, Caixa, Farmacêutico">
+        </div>
+      </div>
+      <button class="btn-primario" onclick="cadastrar()">+ Cadastrar e gerar QR</button>
+
+      <div class="config">
+        Endereço do app publicado (usado nos QR Codes). Após publicar no GitHub Pages, cole o link aqui:
+        <input class="txt" id="baseUrl" placeholder="https://seuusuario.github.io/avaliacao-pdv/" oninput="salvarBase()">
+      </div>
+    </div>
+
+    <h2 class="titulo">QR Codes dos colaboradores</h2>
+    <p class="aux">Clique em <b>Imprimir</b> para gerar a folha com a mensagem de avaliação para o cliente.</p>
+    <div class="grid" id="listaQR"></div>
+  </section>
+
+  <!-- ABA DASHBOARD -->
+  <section class="pagina" id="pg-dashboard">
+    <div id="dashGeral"></div>
+    <div id="dashDetalhe" style="display:none"></div>
+  </section>
+
+</main>
+
+<div id="areaImpressao"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+  let colaboradores = {};   // id -> {nome,setor}
+  let avaliacoes = [];      // {colaboradorId,nota,comentario,data}
+
+  /* ---------- LOGIN ---------- */
+  function entrar(){
+    const s = document.getElementById("senha").value;
+    if(s === SENHA_PAINEL){
+      document.getElementById("login").style.display = "none";
+      ["app","abas","conteudo"].forEach(id => document.getElementById(id).style.display = "");
+      document.getElementById("app").style.display = "flex";
+      iniciar();
+    } else {
+      document.getElementById("erroLogin").textContent = "Senha incorreta.";
+    }
+  }
+  document.getElementById("senha").addEventListener("keydown", e => { if(e.key==="Enter") entrar(); });
+
+  /* ---------- BASE URL ---------- */
+  function baseUrlAtual(){
+    let b = localStorage.getItem("pdv_base_url");
+    if(!b){ b = location.href.replace(/painel\.html.*$/, ""); }
+    if(!b.endsWith("/")) b += "/";
+    return b;
+  }
+  function salvarBase(){
+    let v = document.getElementById("baseUrl").value.trim();
+    localStorage.setItem("pdv_base_url", v);
+    renderListaQR();
+  }
+
+  /* ---------- INÍCIO / DADOS EM TEMPO REAL ---------- */
+  function iniciar(){
+    document.getElementById("baseUrl").value = localStorage.getItem("pdv_base_url") || "";
+    db.ref("colaboradores").on("value", snap => {
+      colaboradores = snap.val() || {};
+      renderListaQR();
+      if(document.getElementById("pg-dashboard").classList.contains("ativa")) renderDashboard();
+    });
+    db.ref("avaliacoes").on("value", snap => {
+      const v = snap.val() || {};
+      avaliacoes = Object.values(v);
+      if(document.getElementById("pg-dashboard").classList.contains("ativa")) renderDashboard();
+    });
+  }
+
+  /* ---------- ABAS ---------- */
+  function trocarAba(aba){
+    document.querySelectorAll(".abas button").forEach(b => b.classList.toggle("ativa", b.dataset.aba===aba));
+    document.querySelectorAll(".pagina").forEach(p => p.classList.remove("ativa"));
+    document.getElementById("pg-"+aba).classList.add("ativa");
+    if(aba==="dashboard"){ document.getElementById("dashDetalhe").style.display="none";
+      document.getElementById("dashGeral").style.display=""; renderDashboard(); }
+  }
+
+  /* ---------- CADASTRO ---------- */
+  function cadastrar(){
+    const nome = document.getElementById("nome").value.trim();
+    const setor = document.getElementById("setor").value.trim();
+    if(!nome){ alert("Informe o nome do colaborador."); return; }
+    const ref = db.ref("colaboradores").push();
+    ref.set({ nome, setor, criadoEm: firebase.database.ServerValue.TIMESTAMP });
+    document.getElementById("nome").value="";
+    document.getElementById("setor").value="";
+  }
+
+  function excluir(id, nome){
+    if(!confirm("Excluir "+nome+"? As avaliações já recebidas continuam guardadas.")) return;
+    db.ref("colaboradores/"+id).remove();
+  }
+
+  /* ---------- LISTA DE QR ---------- */
+  function renderListaQR(){
+    const lista = document.getElementById("listaQR");
+    const ids = Object.keys(colaboradores);
+    if(ids.length===0){
+      lista.innerHTML = `<div class="vazio" style="grid-column:1/-1"><div class="e">👋</div>
+        Nenhum colaborador cadastrado ainda.<br>Cadastre o primeiro acima.</div>`;
+      return;
+    }
+    lista.innerHTML = "";
+    const base = baseUrlAtual();
+    ids.forEach(id => {
+      const c = colaboradores[id];
+      const url = base + "index.html?c=" + id;
+      const card = document.createElement("div");
+      card.className = "qr-card";
+      card.innerHTML = `
+        <div class="nome">${c.nome}</div>
+        <div class="setor">${c.setor || "—"}</div>
+        <div class="qr-box" id="qr-${id}"></div>
+        <div class="qr-acoes">
+          <button class="imp" onclick="imprimir('${id}')">🖨️ Imprimir</button>
+          <button class="del" onclick="excluir('${id}','${(c.nome||'').replace(/'/g,'')}')">Excluir</button>
+        </div>`;
+      lista.appendChild(card);
+      new QRCode(document.getElementById("qr-"+id), { text:url, width:150, height:150,
+        colorDark:"#E30613", colorLight:"#ffffff", correctLevel: QRCode.CorrectLevel.M });
+    });
+  }
+
+  /* ---------- IMPRESSÃO ---------- */
+  function imprimir(id){
+    const c = colaboradores[id];
+    const url = baseUrlAtual() + "index.html?c=" + id;
+    const area = document.getElementById("areaImpressao");
+    area.innerHTML = `
+      <div style="text-align:center;max-width:520px;margin:0 auto;font-family:sans-serif">
+        <div style="background:#E30613;color:#fff;padding:16px;border-radius:14px;margin-bottom:18px">
+          <div style="font-style:italic;font-weight:800;font-size:34px;line-height:.95">FARMÁCIA LUZ</div>
+          <div style="font-size:14px;color:#ffd9dc;margin-top:4px">Aqui nós cuidamos de você!</div>
+        </div>
+        <div style="font-size:26px;font-weight:800;color:#E30613;margin-bottom:6px">Avalie meu atendimento</div>
+        <div style="font-size:18px;color:#333;margin-bottom:2px">Atendente: <b>${c.nome}</b>${c.setor?" · "+c.setor:""}</div>
+        <p style="font-size:16px;color:#555;margin:18px 0">
+          Sua opinião é muito importante para nós!<br>
+          Aponte a câmera do celular para o QR Code abaixo e avalie em segundos.<br>
+          <b>É rápido e anônimo.</b>
+        </p>
+        <div id="qrPrint" style="display:flex;justify-content:center;margin:10px 0"></div>
+        <p style="font-size:14px;color:#888;margin-top:18px">Obrigado pela sua avaliação! 🙏</p>
+        <p style="font-size:15px;color:#E30613;font-weight:700;font-style:italic;margin-top:14px">
+          Fazer o certo. Cuidar das pessoas. Crescer juntos.</p>
+      </div>`;
+    document.getElementById("qrPrint").innerHTML="";
+    new QRCode(document.getElementById("qrPrint"), { text:url, width:240, height:240,
+      colorDark:"#E30613", colorLight:"#ffffff", correctLevel: QRCode.CorrectLevel.M });
+    setTimeout(() => window.print(), 300);
+  }
+
+  /* ---------- DASHBOARD ---------- */
+  function statsPorColaborador(){
+    const m = {};
+    Object.keys(colaboradores).forEach(id => m[id] = {nome:colaboradores[id].nome, setor:colaboradores[id].setor||"",
+      total:0, soma:0, dist:[0,0,0,0,0], comentarios:[], destaques:{}});
+    avaliacoes.forEach(a => {
+      const e = m[a.colaboradorId];
+      if(!e) return;
+      e.total++; e.soma += a.nota; e.dist[a.nota-1]++;
+      (a.destaques || []).forEach(d => e.destaques[d] = (e.destaques[d] || 0) + 1);
+      if(a.comentario) e.comentarios.push({texto:a.comentario, nota:a.nota, data:a.data});
+    });
+    Object.values(m).forEach(e => e.media = e.total ? e.soma/e.total : 0);
+    return m;
+  }
+
+  function renderDashboard(){
+    const cont = document.getElementById("dashGeral");
+    const m = statsPorColaborador();
+    const arr = Object.entries(m).map(([id,e]) => ({id, ...e}));
+    const totalAval = avaliacoes.length;
+    const comAval = arr.filter(e => e.total>0);
+    const mediaGeral = comAval.length ? (comAval.reduce((s,e)=>s+e.media,0)/comAval.length) : 0;
+
+    if(Object.keys(colaboradores).length===0){
+      cont.innerHTML = `<div class="vazio"><div class="e">📊</div>Cadastre colaboradores para ver o dashboard.</div>`;
+      return;
+    }
+
+    arr.sort((a,b) => b.media-a.media || b.total-a.total);
+
+    let html = `
+      <h2 class="titulo">Visão geral</h2>
+      <p class="aux">Atualiza em tempo real conforme os clientes avaliam.</p>
+      <div class="cards">
+        <div class="stat"><div class="v">${totalAval}</div><div class="l">Avaliações recebidas</div></div>
+        <div class="stat"><div class="v">${mediaGeral?mediaGeral.toFixed(1):"–"} ★</div><div class="l">Média geral da equipe</div></div>
+        <div class="stat"><div class="v">${Object.keys(colaboradores).length}</div><div class="l">Colaboradores</div></div>
+      </div>
+      <h2 class="titulo">Ranking da equipe</h2>
+      <p class="aux">Toque em um colaborador para ver detalhes e sugestões de melhoria.</p>
+      <div class="ranking">`;
+
+    arr.forEach((e,i) => {
+      const pct = e.media/5*100;
+      html += `
+        <div class="row" onclick="abrirDetalhe('${e.id}')">
+          <div class="pos ${i===0&&e.total>0?'top':''}">${i+1}</div>
+          <div class="info">
+            <div class="n">${e.nome}</div>
+            <div class="s">${e.setor||"—"} · ${e.total} avaliaç${e.total===1?"ão":"ões"}</div>
+            <div class="barra"><i style="width:${pct}%"></i></div>
+          </div>
+          <div class="media">${e.total?e.media.toFixed(1):"–"}<small>de 5</small></div>
+        </div>`;
+    });
+    html += `</div>`;
+    cont.innerHTML = html;
+  }
+
+  function abrirDetalhe(id){
+    const m = statsPorColaborador();
+    const e = m[id];
+    document.getElementById("dashGeral").style.display="none";
+    const cont = document.getElementById("dashDetalhe");
+    cont.style.display="";
+
+    const maxDist = Math.max(...e.dist, 1);
+    let distHtml = "";
+    for(let n=5;n>=1;n--){
+      distHtml += `<div class="lin"><span>${n} ★</span>
+        <div class="bg"><i style="width:${e.dist[n-1]/maxDist*100}%"></i></div>
+        <b>${e.dist[n-1]}</b></div>`;
+    }
+
+    const sug = sugestao(e);
+
+    const destOrd = Object.entries(e.destaques).sort((a,b)=>b[1]-a[1]);
+    let destHtml = destOrd.length
+      ? `<div class="coment" style="margin-bottom:16px"><h3>👍 Pontos mais citados pelos clientes</h3>
+         <div style="display:flex;flex-wrap:wrap;gap:8px">${destOrd.map(([d,n]) =>
+           `<span style="background:var(--vermelho-claro,#FCEBEB);color:#A32D2D;border:1px solid #E30613;
+            border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600">${d} · ${n}</span>`).join("")}</div></div>`
+      : "";
+
+    const comentariosOrd = e.comentarios.slice().sort((a,b)=>(b.data||0)-(a.data||0));
+    let comHtml = comentariosOrd.length
+      ? comentariosOrd.map(c => `<div class="c">"${c.texto}"<div class="meta">${"★".repeat(c.nota)} · ${fmtData(c.data)}</div></div>`).join("")
+      : `<p class="aux" style="margin:0">Nenhum comentário escrito ainda.</p>`;
+
+    cont.innerHTML = `
+      <button class="voltar" onclick="voltarDash()">← Voltar ao ranking</button>
+      <h2 class="titulo">${e.nome}</h2>
+      <p class="aux">${e.setor||"—"} · ${e.total} avaliaç${e.total===1?"ão":"ões"}</p>
+      <div class="detalhe-head">
+        <div class="big">${e.total?e.media.toFixed(1):"–"}<small> /5</small></div>
+        <div class="dist">${distHtml}</div>
+      </div>
+      <div class="melhoria ${sug.classe}">
+        <h3>${sug.icone} ${sug.titulo}</h3>${sug.texto}
+      </div>
+      ${destHtml}
+      <div class="coment"><h3>💬 Comentários dos clientes</h3>${comHtml}</div>`;
+  }
+
+  function voltarDash(){
+    document.getElementById("dashDetalhe").style.display="none";
+    document.getElementById("dashGeral").style.display="";
+  }
+
+  /* ---------- SUGESTÃO DE MELHORIA INDIVIDUAL ---------- */
+  function sugestao(e){
+    if(e.total===0)
+      return {classe:"medio", icone:"⏳", titulo:"Ainda sem avaliações",
+        texto:"Distribua o QR Code deste colaborador aos clientes para começar a coletar opiniões."};
+    const baixas = e.dist[0]+e.dist[1]; // 1 e 2 estrelas
+    const pctBaixas = baixas/e.total*100;
+    const topDest = Object.entries(e.destaques).sort((a,b)=>b[1]-a[1])[0];
+    const forte = topDest ? ` Ponto forte mais citado pelos clientes: <b>${topDest[0]}</b>.` : "";
+    if(e.media>=4.5)
+      return {classe:"bom", icone:"🌟", titulo:"Excelente desempenho",
+        texto:`Atendimento muito bem avaliado pelos clientes.${forte} Mantenha o padrão e use como referência para treinar a equipe. Reconheça publicamente este resultado.`};
+    if(e.media>=3.5)
+      return {classe:"medio", icone:"📈", titulo:"Bom, com espaço para melhorar",
+        texto:`Desempenho sólido (${e.media.toFixed(1)}).${forte} ${baixas>0?`Há ${baixas} avaliação(ões) baixa(s) — leia os comentários abaixo para entender pontos específicos. `:""}Foco sugerido: agilidade e cordialidade para subir de patamar.`};
+    return {classe:"ruim", icone:"⚠️", titulo:"Atenção: precisa de acompanhamento",
+      texto:`Média de ${e.media.toFixed(1)} com ${pctBaixas.toFixed(0)}% de avaliações baixas. Recomenda-se conversa individual, treinamento de atendimento e acompanhamento próximo. Leia os comentários abaixo para identificar a causa principal.`};
+  }
+
+  function fmtData(ts){
+    if(!ts) return "";
+    const d = new Date(ts);
+    return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  }
+</script>
+</body>
+</html>
