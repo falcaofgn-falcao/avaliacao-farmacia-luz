@@ -635,8 +635,9 @@
       </div>`;
 
     if(comAval.length){
+      const alturaG = Math.min(60 + comAval.length*46, 520);
       html += `<div class="grafico-card"><h3>📊 Média por colaborador</h3>
-        <canvas id="chartMedia" height="${Math.max(120, comAval.length*42)}"></canvas></div>`;
+        <div style="position:relative;height:${alturaG}px;width:100%"><canvas id="chartMedia"></canvas></div></div>`;
     }
 
     html += secaoBloco("Atendimento", "ate", atendentes);
