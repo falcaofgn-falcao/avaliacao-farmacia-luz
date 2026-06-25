@@ -51,8 +51,19 @@
   .form-row{display:flex;gap:12px;flex-wrap:wrap}
   .form-row .campo{flex:1;min-width:180px}
   label{display:block;font-size:13px;font-weight:600;color:var(--cinza);margin-bottom:6px}
-  input.txt{width:100%;padding:12px;border:1.5px solid var(--linha);border-radius:11px;font-size:15px;outline:none}
-  input.txt:focus{border-color:var(--verde-claro)}
+  .txt{width:100%;padding:12px;border:1.5px solid var(--linha);border-radius:11px;font-size:15px;outline:none;background:#fff}
+  .txt:focus{border-color:var(--verde-claro)}
+  .badge-tipo{display:inline-block;font-size:12px;font-weight:600;padding:4px 12px;border-radius:14px;
+        cursor:pointer;margin-bottom:10px;user-select:none}
+  .badge-tipo.ate{background:#FCEBEB;color:#A32D2D}
+  .badge-tipo.ent{background:#E6F0FF;color:#0747A6}
+  .secao-titulo{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;margin:6px 0 10px}
+  .secao-titulo .tag{font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px}
+  .secao-titulo .tag.ate{background:#FCEBEB;color:#A32D2D}
+  .secao-titulo .tag.ent{background:#E6F0FF;color:#0747A6}
+  .zona-teste{font-size:13px;color:var(--cinza);margin-top:12px;padding-top:12px;border-top:1px dashed var(--linha)}
+  .btn-limpar{margin-top:8px;background:#C0392B;color:#fff;border:none;padding:10px 16px;border-radius:10px;
+        font-weight:600;cursor:pointer;font-size:14px}
   .btn-primario{margin-top:14px;padding:12px 22px;border:none;border-radius:11px;font-weight:700;color:#fff;
         font-size:15px;background:linear-gradient(135deg,var(--verde),var(--verde-claro));cursor:pointer}
   .config{font-size:13px;color:var(--cinza);margin-top:12px;padding-top:12px;border-top:1px dashed var(--linha)}
@@ -161,12 +172,24 @@
           <label>Setor / função (opcional)</label>
           <input class="txt" id="setor" placeholder="Ex.: Balcão, Caixa, Farmacêutico">
         </div>
+        <div class="campo">
+          <label>Tipo *</label>
+          <select class="txt" id="tipo">
+            <option value="Atendente">Atendente (balcão/caixa)</option>
+            <option value="Entregador">Entregador (entrega)</option>
+          </select>
+        </div>
       </div>
       <button class="btn-primario" onclick="cadastrar()">+ Cadastrar e gerar QR</button>
 
       <div class="config">
         Endereço do app publicado (usado nos QR Codes). Após publicar no GitHub Pages, cole o link aqui:
         <input class="txt" id="baseUrl" placeholder="https://seuusuario.github.io/avaliacao-pdv/" oninput="salvarBase()">
+      </div>
+
+      <div class="zona-teste">
+        <b style="color:#C0392B">Zona de testes</b> — apague todas as avaliações coletadas (use só durante os testes; não afeta os colaboradores):
+        <br><button class="btn-limpar" onclick="limparAvaliacoes()">🗑️ Limpar todas as avaliações</button>
       </div>
     </div>
 
@@ -248,16 +271,42 @@
   function cadastrar(){
     const nome = document.getElementById("nome").value.trim();
     const setor = document.getElementById("setor").value.trim();
+    const tipo = document.getElementById("tipo").value;
     if(!nome){ alert("Informe o nome do colaborador."); return; }
     const ref = db.ref("colaboradores").push();
-    ref.set({ nome, setor, criadoEm: firebase.database.ServerValue.TIMESTAMP });
+    ref.set({ nome, setor, tipo, criadoEm: firebase.database.ServerValue.TIMESTAMP });
     document.getElementById("nome").value="";
     document.getElementById("setor").value="";
+    document.getElementById("tipo").value="Atendente";
+  }
+
+  function editar(id){
+    const c = colaboradores[id];
+    const nome = prompt("Nome do colaborador:", c.nome || "");
+    if(nome === null) return;
+    if(!nome.trim()){ alert("O nome não pode ficar vazio."); return; }
+    const setor = prompt("Setor / função (opcional):", c.setor || "");
+    if(setor === null) return;
+    db.ref("colaboradores/"+id).update({ nome: nome.trim(), setor: (setor || "").trim() });
+  }
+
+  function alternarTipo(id){
+    const atual = colaboradores[id].tipo || "Atendente";
+    const novo = atual === "Entregador" ? "Atendente" : "Entregador";
+    db.ref("colaboradores/"+id).update({ tipo: novo });
   }
 
   function excluir(id, nome){
     if(!confirm("Excluir "+nome+"? As avaliações já recebidas continuam guardadas.")) return;
     db.ref("colaboradores/"+id).remove();
+  }
+
+  function limparAvaliacoes(){
+    if(!confirm("Apagar TODAS as avaliações coletadas? Esta ação não pode ser desfeita.")) return;
+    if(!confirm("Tem certeza mesmo? Todos os dados de avaliação serão removidos.")) return;
+    db.ref("avaliacoes").remove()
+      .then(() => alert("Pronto! Todas as avaliações foram apagadas."))
+      .catch(() => alert("Não foi possível apagar. Confira se você atualizou as Regras do Firebase para permitir exclusão em 'avaliacoes'."));
   }
 
   /* ---------- LISTA DE QR ---------- */
@@ -273,15 +322,18 @@
     const base = baseUrlAtual();
     ids.forEach(id => {
       const c = colaboradores[id];
+      const tipo = c.tipo || "Atendente";
       const url = base + "index.html?c=" + id;
       const card = document.createElement("div");
       card.className = "qr-card";
       card.innerHTML = `
         <div class="nome">${c.nome}</div>
         <div class="setor">${c.setor || "—"}</div>
+        <span class="badge-tipo ${tipo==='Entregador'?'ent':'ate'}" title="Clique para alternar Atendente/Entregador" onclick="alternarTipo('${id}')">${tipo} ⇄</span>
         <div class="qr-box" id="qr-${id}"></div>
         <div class="qr-acoes">
           <button class="imp" onclick="imprimir('${id}')">🖨️ Imprimir</button>
+          <button onclick="editar('${id}')">✏️ Editar</button>
           <button class="del" onclick="excluir('${id}','${(c.nome||'').replace(/'/g,'')}')">Excluir</button>
         </div>`;
       lista.appendChild(card);
@@ -293,37 +345,37 @@
   /* ---------- IMPRESSÃO ---------- */
   function imprimir(id){
     const c = colaboradores[id];
+    const tipo = c.tipo || "Atendente";
+    const palavra = tipo === "Entregador" ? "entregador" : "atendente";
     const url = baseUrlAtual() + "index.html?c=" + id;
-    const area = document.getElementById("areaImpressao");
-    area.innerHTML = `
-      <div style="text-align:center;max-width:520px;margin:0 auto;font-family:sans-serif">
-        <div style="background:#E30613;color:#fff;padding:16px;border-radius:14px;margin-bottom:18px">
-          <div style="font-style:italic;font-weight:800;font-size:34px;line-height:.95">FARMÁCIA LUZ</div>
-          <div style="font-size:14px;color:#ffd9dc;margin-top:4px">Aqui nós cuidamos de você!</div>
-        </div>
-        <div style="font-size:26px;font-weight:800;color:#E30613;margin-bottom:6px">Avalie meu atendimento</div>
-        <div style="font-size:18px;color:#333;margin-bottom:2px">Atendente: <b>${c.nome}</b>${c.setor?" · "+c.setor:""}</div>
-        <p style="font-size:16px;color:#555;margin:18px 0">
-          Sua opinião é muito importante para nós!<br>
-          Aponte a câmera do celular para o QR Code abaixo e avalie em segundos.<br>
-          <b>É rápido e anônimo.</b>
-        </p>
-        <div id="qrPrint" style="display:flex;justify-content:center;margin:10px 0"></div>
-        <p style="font-size:14px;color:#888;margin-top:18px">Obrigado pela sua avaliação! 🙏</p>
-        <p style="font-size:15px;color:#E30613;font-weight:700;font-style:italic;margin-top:14px">
-          Fazer o certo. Cuidar das pessoas. Crescer juntos.</p>
-      </div>`;
-    document.getElementById("qrPrint").innerHTML="";
-    new QRCode(document.getElementById("qrPrint"), { text:url, width:240, height:240,
+    const tmp = document.createElement("div");
+    new QRCode(tmp, { text:url, width:130, height:130,
       colorDark:"#E30613", colorLight:"#ffffff", correctLevel: QRCode.CorrectLevel.M });
-    setTimeout(() => window.print(), 300);
+    setTimeout(() => {
+      const cv = tmp.querySelector("canvas");
+      const src = cv ? cv.toDataURL("image/png") : (tmp.querySelector("img") || {}).src;
+      const slip = `
+        <div style="border:1px dashed #C0392B;border-radius:10px;padding:8px 6px;text-align:center;
+             font-family:sans-serif;page-break-inside:avoid">
+          <div style="font-style:italic;font-weight:800;color:#E30613;font-size:15px;line-height:1">FARMÁCIA LUZ</div>
+          <div style="font-size:9px;color:#E30613;margin-bottom:3px">Aqui nós cuidamos de você!</div>
+          <div style="font-size:11px;color:#333">Avalie o ${palavra}</div>
+          <div style="font-size:13px;font-weight:700;color:#111;margin-bottom:3px">${c.nome}</div>
+          <img src="${src}" width="115" height="115" style="display:block;margin:0 auto">
+          <div style="font-size:9px;color:#666;margin-top:3px">Aponte a câmera no QR · rápido e anônimo</div>
+          <div style="font-size:8.5px;color:#E30613;font-style:italic;margin-top:2px">Fazer o certo. Cuidar das pessoas. Crescer juntos.</div>
+        </div>`;
+      document.getElementById("areaImpressao").innerHTML =
+        `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${slip.repeat(10)}</div>`;
+      window.print();
+    }, 350);
   }
 
   /* ---------- DASHBOARD ---------- */
   function statsPorColaborador(){
     const m = {};
     Object.keys(colaboradores).forEach(id => m[id] = {nome:colaboradores[id].nome, setor:colaboradores[id].setor||"",
-      total:0, soma:0, dist:[0,0,0,0,0], comentarios:[], destaques:{}});
+      tipo:colaboradores[id].tipo||"Atendente", total:0, soma:0, dist:[0,0,0,0,0], comentarios:[], destaques:{}});
     avaliacoes.forEach(a => {
       const e = m[a.colaboradorId];
       if(!e) return;
@@ -335,36 +387,16 @@
     return m;
   }
 
-  function renderDashboard(){
-    const cont = document.getElementById("dashGeral");
-    const m = statsPorColaborador();
-    const arr = Object.entries(m).map(([id,e]) => ({id, ...e}));
-    const totalAval = avaliacoes.length;
-    const comAval = arr.filter(e => e.total>0);
-    const mediaGeral = comAval.length ? (comAval.reduce((s,e)=>s+e.media,0)/comAval.length) : 0;
+  function secaoMedia(lista){
+    const c = lista.filter(e => e.total>0);
+    return c.length ? (c.reduce((s,e)=>s+e.media,0)/c.length) : 0;
+  }
 
-    if(Object.keys(colaboradores).length===0){
-      cont.innerHTML = `<div class="vazio"><div class="e">📊</div>Cadastre colaboradores para ver o dashboard.</div>`;
-      return;
-    }
-
-    arr.sort((a,b) => b.media-a.media || b.total-a.total);
-
-    let html = `
-      <h2 class="titulo">Visão geral</h2>
-      <p class="aux">Atualiza em tempo real conforme os clientes avaliam.</p>
-      <div class="cards">
-        <div class="stat"><div class="v">${totalAval}</div><div class="l">Avaliações recebidas</div></div>
-        <div class="stat"><div class="v">${mediaGeral?mediaGeral.toFixed(1):"–"} ★</div><div class="l">Média geral da equipe</div></div>
-        <div class="stat"><div class="v">${Object.keys(colaboradores).length}</div><div class="l">Colaboradores</div></div>
-      </div>
-      <h2 class="titulo">Ranking da equipe</h2>
-      <p class="aux">Toque em um colaborador para ver detalhes e sugestões de melhoria.</p>
-      <div class="ranking">`;
-
-    arr.forEach((e,i) => {
+  function rankingRows(lista){
+    lista.sort((a,b) => b.media-a.media || b.total-a.total);
+    return lista.map((e,i) => {
       const pct = e.media/5*100;
-      html += `
+      return `
         <div class="row" onclick="abrirDetalhe('${e.id}')">
           <div class="pos ${i===0&&e.total>0?'top':''}">${i+1}</div>
           <div class="info">
@@ -374,8 +406,45 @@
           </div>
           <div class="media">${e.total?e.media.toFixed(1):"–"}<small>de 5</small></div>
         </div>`;
-    });
-    html += `</div>`;
+    }).join("");
+  }
+
+  function secaoBloco(titulo, classeTag, lista){
+    const ma = secaoMedia(lista);
+    const sub = `${lista.length} pessoa(s) · média ${ma?ma.toFixed(1):"–"}`;
+    const corpo = lista.length ? `<div class="ranking">${rankingRows(lista)}</div>`
+      : `<div class="vazio" style="padding:22px">Ninguém cadastrado nesta área.</div>`;
+    return `<div class="secao-titulo" style="margin-top:18px"><span class="tag ${classeTag}">${titulo}</span>
+        <span style="font-size:13px;color:var(--cinza);font-weight:500">${sub}</span></div>${corpo}`;
+  }
+
+  function renderDashboard(){
+    const cont = document.getElementById("dashGeral");
+    const m = statsPorColaborador();
+    const arr = Object.entries(m).map(([id,e]) => ({id, ...e}));
+    const totalAval = avaliacoes.length;
+    const mediaGeral = secaoMedia(arr);
+
+    if(Object.keys(colaboradores).length===0){
+      cont.innerHTML = `<div class="vazio"><div class="e">📊</div>Cadastre colaboradores para ver o dashboard.</div>`;
+      return;
+    }
+
+    const atendentes = arr.filter(e => e.tipo !== "Entregador");
+    const entregadores = arr.filter(e => e.tipo === "Entregador");
+
+    let html = `
+      <h2 class="titulo">Visão geral</h2>
+      <p class="aux">Atualiza em tempo real conforme os clientes avaliam. Toque em um colaborador para ver detalhes.</p>
+      <div class="cards">
+        <div class="stat"><div class="v">${totalAval}</div><div class="l">Avaliações recebidas</div></div>
+        <div class="stat"><div class="v">${mediaGeral?mediaGeral.toFixed(1):"–"} ★</div><div class="l">Média geral</div></div>
+        <div class="stat"><div class="v">${Object.keys(colaboradores).length}</div><div class="l">Colaboradores</div></div>
+      </div>`;
+
+    html += secaoBloco("Atendimento", "ate", atendentes);
+    if(entregadores.length) html += secaoBloco("Entrega", "ent", entregadores);
+
     cont.innerHTML = html;
   }
 
