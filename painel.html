@@ -88,6 +88,20 @@
   .check-list label{display:flex;align-items:center;gap:8px;background:#F7F7F7;border:1px solid var(--linha);
         border-radius:10px;padding:9px 12px;font-size:14px;cursor:pointer}
   .check-list input{width:17px;height:17px;accent-color:var(--vermelho)}
+  .positivo{background:#E7F6EF;border-radius:16px;padding:18px;margin-bottom:16px}
+  .positivo h3{font-size:15px;margin-bottom:10px;color:#0B5D3B}
+  .positivo ul{margin:0;padding-left:20px;color:#0B5D3B;font-size:14px;line-height:1.6}
+  .hist{background:#fff;border-radius:16px;box-shadow:var(--sombra);padding:18px;margin-bottom:16px}
+  .hist h3{font-size:15px;margin-bottom:12px}
+  .hist-scroll{max-height:360px;overflow:auto}
+  .aval-item{border:1px solid var(--linha);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .aval-topo{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .estrelas-h{color:var(--estrela);font-size:16px;letter-spacing:2px}
+  .data-h{font-size:12px;color:var(--cinza)}
+  .chips-h{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .mini-chip{background:#FCEBEB;color:#A32D2D;border-radius:14px;padding:3px 10px;font-size:12px;font-weight:600}
+  .com-h{background:#F7FAF9;border-left:3px solid var(--verde-claro);border-radius:0 8px 8px 0;
+        padding:7px 10px;margin-top:8px;font-size:13.5px;color:#333}
   .btn-primario{margin-top:14px;padding:12px 22px;border:none;border-radius:11px;font-weight:700;color:#fff;
         font-size:15px;background:linear-gradient(135deg,var(--verde),var(--verde-claro));cursor:pointer}
   .config{font-size:13px;color:var(--cinza);margin-top:12px;padding-top:12px;border-top:1px dashed var(--linha)}
@@ -533,6 +547,22 @@
     }).join("");
   }
 
+  /* ---------- CONSIDERAÇÕES POSITIVAS (por respostas) ---------- */
+  function pontosPositivos(e){
+    if(e.total===0) return ["Sem avaliações ainda — assim que chegarem, os pontos fortes aparecem aqui."];
+    const pts = [];
+    if(e.media>=4.5) pts.push("Excelente satisfação geral: média "+e.media.toFixed(1)+" de 5.");
+    else if(e.media>=4) pts.push("Boa satisfação geral: média "+e.media.toFixed(1)+" de 5.");
+    else if(e.media>=3.5) pts.push("Satisfação razoável: média "+e.media.toFixed(1)+" de 5.");
+    const altas = e.dist[4] + e.dist[3];
+    if(altas) pts.push(altas+" de "+e.total+" avaliações foram 4–5 estrelas ("+Math.round(altas/e.total*100)+"%).");
+    if(e.dist[4]) pts.push(e.dist[4]+" cliente(s) deram a nota máxima (5★).");
+    const top = Object.entries(e.destaques).sort((a,b)=>b[1]-a[1]).filter(([,n])=>n>0).slice(0,2);
+    top.forEach(([a,n]) => pts.push("Os clientes elogiam \""+a+"\" ("+n+"x)."));
+    if(pts.length===0) pts.push("Continue coletando avaliações para revelar os pontos fortes.");
+    return pts;
+  }
+
   /* ---------- PONTOS A MELHORAR (por respostas) ---------- */
   function pontosMelhoria(e){
     if(e.total===0) return ["Sem avaliações ainda — distribua o QR Code para começar a medir."];
@@ -741,10 +771,16 @@
             border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600">${d} · ${n}</span>`).join("")}</div></div>`
       : "";
 
-    const comentariosOrd = e.comentarios.slice().sort((a,b)=>(b.data||0)-(a.data||0));
-    let comHtml = comentariosOrd.length
-      ? comentariosOrd.map(c => `<div class="c">"${c.texto}"<div class="meta">${"★".repeat(c.nota)} · ${fmtData(c.data)}</div></div>`).join("")
-      : `<p class="aux" style="margin:0">Nenhum comentário escrito ainda.</p>`;
+    const historico = avaliacoes.filter(a => a.colaboradorId===id).sort((a,b)=>(b.data||0)-(a.data||0));
+    const histHtml = historico.length ? historico.map(a => {
+      const est = "★".repeat(a.nota) + "☆".repeat(5-a.nota);
+      const chips = (a.destaques && a.destaques.length)
+        ? `<div class="chips-h">${a.destaques.map(d=>`<span class="mini-chip">${d}</span>`).join("")}</div>` : "";
+      const com = a.comentario ? `<div class="com-h">"${a.comentario}"</div>` : "";
+      return `<div class="aval-item"><div class="aval-topo"><span class="estrelas-h">${est}</span><span class="data-h">${fmtData(a.data)}</span></div>${chips}${com}</div>`;
+    }).join("") : `<p class="aux" style="margin:0">Nenhuma avaliação ainda.</p>`;
+
+    const posHtml = `<div class="positivo"><h3>🌟 Considerações positivas</h3><ul>${pontosPositivos(e).map(p=>`<li>${p}</li>`).join("")}</ul></div>`;
 
     const pm = pontosMelhoria(e);
     const pmHtml = `<div class="melhorar"><h3>🛠️ Pontos a melhorar</h3><ul>${pm.map(p=>`<li>${p}</li>`).join("")}</ul></div>`;
@@ -774,9 +810,10 @@
         <h3>${sug.icone} ${sug.titulo}</h3>${sug.texto}
       </div>
       ${gratHtml}
+      ${posHtml}
       ${pmHtml}
       ${destHtml}
-      <div class="coment"><h3>💬 Comentários dos clientes</h3>${comHtml}</div>
+      <div class="hist"><h3>🗂️ Todas as avaliações (${historico.length})</h3><div class="hist-scroll">${histHtml}</div></div>
       <button class="btn-limpar-ind" onclick="limparColaborador('${id}','${(e.nome||'').replace(/'/g,'')}')">🗑️ Limpar avaliações deste colaborador</button>`;
   }
 
